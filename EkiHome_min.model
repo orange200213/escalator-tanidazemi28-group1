@@ -1,0 +1,1020 @@
+//====================================================================/
+//　　　　　　　　　　　　　　　　　　　　　　　　　　　　　　　　　　/
+// artisoc                                                            /
+//                                                                    /
+//====================================================================/
+
+Version = 4.2.1;
+
+
+
+//-------------------------------------------------------
+// Component Tree
+//-------------------------------------------------------
+UNIVERSE {
+    Space platform(0,0),Square_2D(60, 7, !Loop, North, 1, !Map_3D){
+        AgtType 旅客(0, 0)[0] {
+            Dim ID(0, 0) As Integer = (0);
+            Dim X(0, 0) As Double = (0.0);
+            Dim Y(0, 0) As Double = (0.0);
+            Dim Layer(0, 0) As Integer = (0);
+            Dim Direction(0, 0) As Double = (0.0);
+            Dim seq(0, 0) As Integer = (0);
+            Dim beta_H_i(0, 0) As Double = (0.0);
+            Dim lane(0, 0) As Integer = (0);
+            Dim decided(0, 0) As Boolean = (0);
+            Dim queued(0, 0) As Boolean = (0);
+        }
+    }
+    Space escalator(0,0),Square_2D(2, 20, Loop, North, 1, !Map_3D){
+        AgtType 乗客(0, 0)[0] {
+            Dim ID(0, 0) As Integer = (0);
+            Dim X(0, 0) As Double = (0.0);
+            Dim Y(0, 0) As Double = (0.0);
+            Dim Layer(0, 0) As Integer = (0);
+            Dim Direction(0, 0) As Double = (0.0);
+        }
+    }
+    Dim beta_T(0, 0) As Double = (0.0);
+    Dim beta_S(0, 0) As Double = (0.0);
+    Dim beta_H(0, 0) As Double = (0.0);
+    Dim lam(0, 0) As Double = (0.0);
+    Dim HitoNum2(0, 0) As Integer = (0);
+    Dim initRight(0, 0) As Integer = (0);
+    Dim initLeft(0, 0) As Integer = (0);
+    Dim nBorn(0, 0) As Integer = (0);
+    Dim nBoarded(0, 0) As Integer = (0);
+    Dim n_decide(0, 0) As Integer = (0);
+    Dim n_switch(0, 0) As Integer = (0);
+    Dim nStandConv(0, 0) As Integer = (0);
+    Dim nStandDev(0, 0) As Integer = (0);
+    Dim nWaitConv(0, 0) As Integer = (0);
+    Dim nWaitDev(0, 0) As Integer = (0);
+    Dim conv_max(0, 0) As Integer = (0);
+    Dim dev_max(0, 0) As Integer = (0);
+    Dim seed0(0, 0) As Long = (0);
+    Dim shareDevMax(0, 0) As Double = (0.0);
+    Dim shareDev(0, 0) As Double = (0.0);
+    Dim shareDecide(0, 0) As Double = (0.0);
+}
+
+
+//-------------------------------------------------------
+// Agent Variable Initial Data
+//-------------------------------------------------------
+Initial_Value {
+    UNIVERSE.BETA_T = 1(1.0);
+    UNIVERSE.BETA_S = 1(0.1);
+    UNIVERSE.BETA_H = 1(0.0);
+    UNIVERSE.LAM = 1(0.4);
+    UNIVERSE.HITONUM2 = 1(70);
+    UNIVERSE.INITRIGHT = 1(0);
+    UNIVERSE.INITLEFT = 1(0);
+}
+
+
+//-------------------------------------------------------
+// Agent Rule
+//-------------------------------------------------------
+#begin_rule UNIVERSE
+Univ_Init{
+    ClearConsoleScreen()
+    Universe.seed0 = GetRandomSeed()
+    Universe.nBorn = 0
+    Universe.nBoarded = 0
+    Universe.n_decide = 0
+    Universe.n_switch = 0
+    Universe.nStandConv = 0
+    Universe.nStandDev = 0
+    Universe.nWaitConv = 0
+    Universe.nWaitDev = 0
+    Universe.conv_max = 0
+    Universe.dev_max = 0
+    Universe.shareDev = 0
+    Universe.shareDevMax = 0
+    Universe.shareDecide = 0
+    println("=== EkiHome_min start (convention = RIGHT) ===")
+    seed_riders()
+    println("init: right=" & Universe.initRight & " left=" & Universe.initLeft)
+    println("beta_T=" & Universe.beta_T & " beta_S=" & Universe.beta_S & " beta_H=" & Universe.beta_H & " lam=" & Universe.lam)
+}
+
+Univ_Step_Begin{
+    // 8 ステップごとに、エスカレーター上の全員を 1 段進める
+    If (GetCountStep() mod 8) == 0 Then
+        set_escalator()
+    End if
+
+    // 見えている状態と割合を数え直す
+    count_state()
+}
+
+Univ_Step_End{
+    // 3 ステップに 1 人ずつ旅客を作る
+    If Universe.nBorn < Universe.HitoNum2 Then
+        If (GetCountStep() mod 3) == 0 Then
+            spawn_passenger()
+        End if
+    End if
+
+    // 100 ステップごとに列の長さを表示
+    If (GetCountStep() mod 100) == 0 Then
+        println(GetCountStep() & " step / 列 慣行=" & Universe.nWaitConv & " 逸脱=" & Universe.nWaitDev & " / 乗車 " & Universe.nBoarded)
+    End if
+
+    // 全員が乗車したら終了
+    If Universe.nBoarded >= Universe.HitoNum2 Then
+        ExitSimulation()
+    End if
+
+    // 暴走よけ
+    If 20000 < GetCountStep() Then
+        ExitSimulation()
+    End if
+}
+
+Univ_Finish{
+    // ---- 列名を別ファイルに書く（毎回上書き） ----
+    OpenFileCSV("min_result_header.csv", 8, 2)
+    WriteFileCSV(8, "seed", False)
+    WriteFileCSV(8, "initRight", False)
+    WriteFileCSV(8, "initLeft", False)
+    WriteFileCSV(8, "beta_T", False)
+    WriteFileCSV(8, "beta_S", False)
+    WriteFileCSV(8, "beta_H", False)
+    WriteFileCSV(8, "lam", False)
+    WriteFileCSV(8, "HitoNum2", False)
+    WriteFileCSV(8, "step", False)
+    WriteFileCSV(8, "sec", False)
+    WriteFileCSV(8, "n_decide", False)
+    WriteFileCSV(8, "n_switch", False)
+    WriteFileCSV(8, "p_adopt", False)
+    WriteFileCSV(8, "conv_max", False)
+    WriteFileCSV(8, "dev_max", False)
+    WriteFileCSV(8, "nBoarded", False)
+    WriteFileCSV(8, "shareDevMax", True)
+    CloseFileCSV(8)
+
+    // ---- 実行結果を 1 行追記する ----
+    OpenFileCSV("min_result.csv", 9, 3)
+    WriteFileCSV(9, Universe.seed0, False)
+    WriteFileCSV(9, Universe.initRight, False)
+    WriteFileCSV(9, Universe.initLeft, False)
+    WriteFileCSV(9, Universe.beta_T, False)
+    WriteFileCSV(9, Universe.beta_S, False)
+    WriteFileCSV(9, Universe.beta_H, False)
+    WriteFileCSV(9, Universe.lam, False)
+    WriteFileCSV(9, Universe.HitoNum2, False)
+    WriteFileCSV(9, GetCountStep(), False)
+    WriteFileCSV(9, GetCountStep() * 0.1, False)
+    WriteFileCSV(9, Universe.n_decide, False)
+    WriteFileCSV(9, Universe.n_switch, False)
+    If 0 < Universe.n_decide Then
+        WriteFileCSV(9, Universe.n_switch / Universe.n_decide, False)
+    Else
+        WriteFileCSV(9, 0, False)
+    End if
+    WriteFileCSV(9, Universe.conv_max, False)
+    WriteFileCSV(9, Universe.dev_max, False)
+    WriteFileCSV(9, Universe.nBoarded, False)
+    WriteFileCSV(9, Universe.shareDevMax, True)
+    CloseFileCSV(9)
+
+    println("=== finished: " & Universe.nBoarded & " / " & Universe.HitoNum2 & " boarded / step " & GetCountStep() & " / seed " & Universe.seed0 & " ===")
+}
+
+
+// 初期状態：エスカレーター上に右・左の立ち客を配置する
+//   initRight → X=1（右レーン）、initLeft → X=0（左レーン）
+//   奥から順に置くので、乗り口（Y=0,1）は空けておく
+Sub seed_riders(){
+    Dim one As Agt
+    Dim k As Integer
+
+    // エスカレーターは 20 段。奥 2 段は空けるので上限は 18 人。
+    If 18 < Universe.initRight Then
+        Universe.initRight = 18
+    End if
+    If 18 < Universe.initLeft Then
+        Universe.initLeft = 18
+    End if
+
+    If 0 < Universe.initRight Then
+        For k = 2 To Universe.initRight + 1
+            one = CreateAgt(Universe.escalator.乗客)
+            one.X = 1
+            one.Y = k
+            one.Direction = 0
+        Next k
+    End if
+
+    If 0 < Universe.initLeft Then
+        For k = 2 To Universe.initLeft + 1
+            one = CreateAgt(Universe.escalator.乗客)
+            one.X = 0
+            one.Y = k
+            one.Direction = 0
+        Next k
+    End if
+}
+
+
+// エスカレーター上の全員を 1 段進める
+Sub set_escalator(){
+    Dim setR As Agtset
+    Dim one As Agt
+
+    If CountAgt(Universe.escalator.乗客) > 0 Then
+        MakeAgtset(setR, Universe.escalator.乗客)
+        For each one In setR
+            one.Y = one.Y + 1
+        Next one
+    End if
+}
+
+
+// レーン別の人数と割合を更新する
+Sub count_state(){
+    Dim setP As Agtset
+    Dim setR As Agtset
+    Dim one As Agt
+    Dim visAll As Double
+    Dim visStand As Double
+
+    Universe.nWaitConv = 0
+    Universe.nWaitDev = 0
+    Universe.nStandConv = 0
+    Universe.nStandDev = 0
+
+    // 待っている人（platform 上で X=55 に着いた人）
+    If CountAgt(Universe.platform.旅客) > 0 Then
+        MakeAgtset(setP, Universe.platform.旅客)
+        For each one In setP
+            If one.queued == True Then
+                If one.lane == 1 Then
+                    Universe.nWaitConv = Universe.nWaitConv + 1
+                Else
+                    Universe.nWaitDev = Universe.nWaitDev + 1
+                End if
+            End if
+        Next one
+    End if
+
+    // 乗っている人（escalator 上）。X=1 が右＝慣行側
+    If CountAgt(Universe.escalator.乗客) > 0 Then
+        MakeAgtset(setR, Universe.escalator.乗客)
+        For each one In setR
+            If one.X < 0.5 Then
+                Universe.nStandDev = Universe.nStandDev + 1
+            Else
+                Universe.nStandConv = Universe.nStandConv + 1
+            End if
+        Next one
+    End if
+
+    // 最大待ち人数
+    //   注：実際に列を作った人の最大数。列が空の車道に 1 人だけ来た場合は
+    //       並ばずにそのまま乗るので、その 1 人は数えられない（dev_max = 0 になりうる）。
+    If Universe.conv_max < Universe.nWaitConv Then
+        Universe.conv_max = Universe.nWaitConv
+    End if
+    If Universe.dev_max < Universe.nWaitDev Then
+        Universe.dev_max = Universe.nWaitDev
+    End if
+
+    // 逸脱率（%）
+    //   分母はエスカレーター上に立っている人だけ。待ち行列は含めない。
+    //   待機列は「待ち時間」の項ですでに効いているので、規範で二重に数えない。
+    visStand = Universe.nStandConv + Universe.nStandDev
+    If visStand < 1 Then
+        Universe.shareDev = 0
+    Else
+        Universe.shareDev = 100 * Universe.nStandDev / visStand
+    End if
+
+    // 左占有率の最大。乗客が 5 人未満のときは更新しない
+    //   （1〜2 人しかいない瞬間に全員が左だと 100% になり、意味をなさないため）
+    If 4 < visStand Then
+        If Universe.shareDevMax < Universe.shareDev Then
+            Universe.shareDevMax = Universe.shareDev
+        End if
+    End if
+
+    If 0 < Universe.n_decide Then
+        Universe.shareDecide = 100 * Universe.n_switch / Universe.n_decide
+    Else
+        Universe.shareDecide = 0
+    End if
+}
+
+
+// 旅客を 1 人作る（この版では全員が立ち止まる）
+Sub spawn_passenger(){
+    Dim one As Agt
+
+    one = CreateAgt(Universe.platform.旅客)
+    one.seq = Universe.nBorn
+    one.X = 0
+    one.Y = 5
+    one.Direction = 0
+    one.beta_H_i = Universe.beta_H * (0.5 + Rnd())
+    one.lane = 1
+    one.decided = False
+    one.queued = False
+
+    Universe.nBorn = Universe.nBorn + 1
+}
+#end_rule UNIVERSE
+
+
+
+
+//-------------------------------------------------------
+// Agent Rule
+//-------------------------------------------------------
+#begin_rule UNIVERSE.PLATFORM.旅客
+Agt_Init{
+}
+
+Agt_Step{
+    Dim setP As Agtset
+    Dim o As Agt
+    Dim ahead As Integer
+
+    // ---- 1. 意思決定：半分まで来たら 1 回だけ ----
+    If My.decided == False And 30 <= My.X Then
+        chooseLane()
+    End if
+
+    // ---- 2. まだ列に着いていなければ、エスカレーター前（X=55）まで歩く ----
+    If My.queued == False Then
+        If My.X < 55 Then
+            My.X = My.X + 1
+        Else
+            My.queued = True
+        End if
+    End if
+
+    // ---- 3. 列に着いていたら、待機位置を決めて乗車を試みる ----
+    If My.queued == True Then
+        // 待機列は車道ごとに別の行に並べる（右＝慣行側が Y=5、左＝逸脱側が Y=1）
+        If My.lane == 1 Then
+            My.Y = 5
+        Else
+            My.Y = 1
+        End if
+
+        ahead = 0
+        If CountAgt(Universe.platform.旅客) > 0 Then
+            MakeAgtset(setP, Universe.platform.旅客)
+            For each o In setP
+                If o.lane == My.lane And o.seq < My.seq And o.queued == True Then
+                    ahead = ahead + 1
+                End if
+            Next o
+        End if
+
+        If ahead == 0 Then
+            My.X = 55
+            tryBoard()
+        Else
+            If ahead < 40 Then
+                My.X = 55 - ahead
+            Else
+                My.X = 15
+            End if
+        End if
+    End if
+}
+
+
+// 車道を選ぶ（待ち時間・社会規範・習慣の 3 要因）
+Sub chooseLane(){
+    Dim visAll As Double
+    Dim visStand As Double
+    Dim xDev As Double
+    Dim UL As Double
+    Dim UR As Double
+    Dim dU As Double
+    Dim pR As Double
+
+    My.decided = True
+    Universe.n_decide = Universe.n_decide + 1
+
+    visAll = Universe.nStandConv + Universe.nStandDev + Universe.nWaitConv + Universe.nWaitDev
+    If visAll < 1 Then
+        visAll = 1
+    End if
+
+    // 観察された逸脱率（左）＝エスカレーター上で左に立つ人の割合
+    //   待ち行列は分母に入れない（待ち時間の項と二重にならないように）
+    visStand = Universe.nStandConv + Universe.nStandDev
+    If visStand < 1 Then
+        xDev = 0
+    Else
+        xDev = Universe.nStandDev / visStand
+    End if
+    If xDev < 0 Then
+        xDev = 0
+    End if
+    If 1 < xDev Then
+        xDev = 1
+    End if
+
+    // 効用：慣行側（右） / 逸脱側（左）
+    //   待ち時間の重み βT は 1 に固定している（基準＝ニュメレール）。
+    //   β は比しか意味を持たないので、βT=1 として βS・βH・ノイズを相対値で測る。
+    UR = Universe.beta_S * (1 - xDev) - Universe.beta_T * (Universe.nWaitConv / visAll)
+    UL = Universe.beta_S * xDev - Universe.beta_T * (Universe.nWaitDev / visAll)
+
+    // 全員が慣行側（右）を習慣としているので、左を選ぶとコストがかかる
+    UL = UL - My.beta_H_i
+
+    // ロジット（左を選ぶ確率）
+    dU = (UL - UR) / Universe.lam
+    If 40 < dU Then
+        dU = 40
+    End if
+    If dU < -40 Then
+        dU = -40
+    End if
+    pR = 1 / (1 + Exp(-dU))
+
+    If Rnd() < pR Then
+        My.lane = 0
+        Universe.n_switch = Universe.n_switch + 1
+    Else
+        My.lane = 1
+    End if
+}
+
+
+// 乗り口が空いていれば乗る
+Sub tryBoard(){
+    Dim setR As Agtset
+    Dim one As Agt
+    Dim r As Agt
+    Dim blocked As Boolean
+
+    // 同じレーンの Y=0 と Y=1 に誰かいたら待つ
+    blocked = False
+    If CountAgt(Universe.escalator.乗客) > 0 Then
+        MakeAgtset(setR, Universe.escalator.乗客)
+        For each one In setR
+            If one.X == My.lane And one.Y <= 1 Then
+                blocked = True
+            End if
+        Next one
+    End if
+
+    If blocked == True Then
+        return
+    End if
+
+    r = CreateAgt(Universe.escalator.乗客)
+    r.X = My.lane
+    r.Y = 0
+    r.Direction = 0
+
+    Universe.nBoarded = Universe.nBoarded + 1
+    TerminateAgt(My)
+}
+#end_rule UNIVERSE.PLATFORM.旅客
+
+
+
+
+//-------------------------------------------------------
+// Agent Rule
+//-------------------------------------------------------
+#begin_rule UNIVERSE.ESCALATOR.乗客
+Agt_Init{
+}
+
+Agt_Step{
+    // 上に着いたら消える（上昇は set_escalator が行う）
+    If GetHeightSpace(Universe.escalator) <= My.Y Then
+        KillAgt(My)
+    End if
+}
+#end_rule UNIVERSE.ESCALATOR.乗客
+
+
+
+
+//-------------------------------------------------------
+// Simulation Definition Division
+//-------------------------------------------------------
+Single_Simulation {
+    Step_Max = 0;
+    Time_Max = 0;
+    End_Condition = "";
+    Exec_Wait = 1;
+    Exec_Wait_Max = 0;
+    Random_Generator = Java_Standard;
+    Exec_Order = Random;
+    Exec_Order_Random_First_Step_Only = No;
+    Random_Seed = 0;
+    Redraw_Timing = Step;
+    Redraw_Interval = 1;
+    Garbage_Interval = 0;
+}
+
+
+//-------------------------------------------------------
+// Simulation Loop Definition Division
+//-------------------------------------------------------
+Repeat_Simulation {
+    Value_Change = None;
+    Initial_Value_Change_None {
+        Repeat_Max = 1;
+    }
+}
+
+
+//-------------------------------------------------------
+// 2 Dimension Map Display Definition Division
+//-------------------------------------------------------
+Map_Output {
+    Map_Space_Name = "Universe.platform";
+    Map_Name = "ホーム";
+    Title = "platform";
+    Disable = No;
+    Background_Color = 255, 255, 255;
+    Position_x = 315;
+    Position_y = 85;
+    Size_x = 700;
+    Size_y = 130;
+    Map_Cell_Size = 7;
+    Remarks = Yes;
+    Legend_Pos = Top;
+    Font_Name = "Dialog";
+    Font_Char_Set = 81;
+    Font_Size = 12.0;
+    Font_Style = 0;
+    Font_Color = 0, 0, 0;
+    Font_Background_Color = 255, 255, 255;
+    FastDraw = Yes;
+    Draw_Timing = Simulation_Step;
+    Draw_Interval = 1;
+    Axis_Label = "", "";
+    Draw_Range = 0, 0, 59, 2;
+    Ruled_Line = Yes;
+    Text_Display = No;
+    Text_Display_Variable_Name = "";
+    Chess_Type_Display_Position = Yes;
+    Background_Transparent = No;
+    Target_Layer = 0;
+    Coordinate_Display = No;
+    Space_Kind = Square_2D;
+    BG_Pict = No;
+    BG_Type = 0;
+    BG_Var_Name = "";
+    BG_File_Name = "";
+    Origin_Position = 1;
+    Output_Group_Name = "";
+    Output {
+        Map_Element_Name = "旅客";
+        Map_Element = Agent_Variable;
+        Output_Expression = "Universe.platform.旅客";
+        Draw_Line = No;
+        Collection_Name = "";
+        Line_Type = 0;
+        Line_Arrow = 0;
+        Line_Width = 0;
+        Line_Color = 0, 0, 0;
+        Line_Type_Variable = "";
+        Line_Arrow_Variable = "";
+        Line_Width_Variable = "";
+        Line_Color_Variable = "";
+        Agent_Color = 200,60,60;
+        Marker_Id = 1;
+        Effective_Figures = 0;
+        Format_Id = 0;
+        Agent_Image_Direction = No;
+        Icon_Type = 0;
+        Icon_Var_Name = "";
+        Icon_Transparent = No;
+        Icon_Enlarg_Reduce = No;
+        Icon_File_Name = "";
+        Num_Display = No;
+        Num_Var_Name = "";
+        Agent_Image_Magnify_by_value = Yes;
+        Agent_Image_Magnify_Value = 1.0;
+        Agent_Image_Magnify_Variable_Name = "Universe.platform.旅客.ID";
+        Agent_Image_Transparency_by_value = Yes;
+        Agent_Image_Transparency_Value = 0.0;
+        Agent_Image_Transparency_Variable_Name = "Universe.platform.旅客.ID";
+        Font_Name = "";
+        Font_Char_Set = 0;
+        Font_Size = 0.0;
+        Font_Style = 0;
+        Font_Color = 0, 0, 0;
+        Font_Background_Color = 0, 0, 0;
+    }
+}
+
+
+//-------------------------------------------------------
+// 2 Dimension Map Display Definition Division
+//-------------------------------------------------------
+Map_Output {
+    Map_Space_Name = "Universe.escalator";
+    Map_Name = "エスカレーター";
+    Title = "escalator";
+    Disable = No;
+    Background_Color = 255, 255, 255;
+    Position_x = 996;
+    Position_y = 57;
+    Size_x = 401;
+    Size_y = 560;
+    Map_Cell_Size = 24;
+    Remarks = Yes;
+    Legend_Pos = Top;
+    Font_Name = "Dialog";
+    Font_Char_Set = 81;
+    Font_Size = 12.0;
+    Font_Style = 0;
+    Font_Color = 0, 0, 0;
+    Font_Background_Color = 255, 255, 255;
+    FastDraw = Yes;
+    Draw_Timing = Simulation_Step;
+    Draw_Interval = 1;
+    Axis_Label = "", "";
+    Draw_Range = 0, 0, 1, 19;
+    Ruled_Line = Yes;
+    Text_Display = No;
+    Text_Display_Variable_Name = "";
+    Chess_Type_Display_Position = Yes;
+    Background_Transparent = No;
+    Target_Layer = 0;
+    Coordinate_Display = No;
+    Space_Kind = Square_2D;
+    BG_Pict = No;
+    BG_Type = 0;
+    BG_Var_Name = "";
+    BG_File_Name = "";
+    Origin_Position = 2;
+    Output_Group_Name = "";
+    Output {
+        Map_Element_Name = "乗客";
+        Map_Element = Agent_Variable;
+        Output_Expression = "Universe.escalator.乗客";
+        Draw_Line = No;
+        Collection_Name = "";
+        Line_Type = 0;
+        Line_Arrow = 0;
+        Line_Width = 0;
+        Line_Color = 0, 0, 0;
+        Line_Type_Variable = "";
+        Line_Arrow_Variable = "";
+        Line_Width_Variable = "";
+        Line_Color_Variable = "";
+        Agent_Color = 50,90,160;
+        Marker_Id = 1;
+        Effective_Figures = 0;
+        Format_Id = 0;
+        Agent_Image_Direction = No;
+        Icon_Type = 0;
+        Icon_Var_Name = "";
+        Icon_Transparent = No;
+        Icon_Enlarg_Reduce = No;
+        Icon_File_Name = "";
+        Num_Display = No;
+        Num_Var_Name = "";
+        Agent_Image_Magnify_by_value = Yes;
+        Agent_Image_Magnify_Value = 1.0;
+        Agent_Image_Magnify_Variable_Name = "Universe.escalator.乗客.ID";
+        Agent_Image_Transparency_by_value = Yes;
+        Agent_Image_Transparency_Value = 0.0;
+        Agent_Image_Transparency_Variable_Name = "Universe.escalator.乗客.ID";
+        Font_Name = "";
+        Font_Char_Set = 0;
+        Font_Size = 0.0;
+        Font_Style = 0;
+        Font_Color = 0, 0, 0;
+        Font_Background_Color = 0, 0, 0;
+    }
+}
+
+
+//-------------------------------------------------------
+// Time Graph Output Definition Division
+//-------------------------------------------------------
+Time_Graph {
+    Font_Name = "Dialog";
+    Font_Char_Set = 81;
+    Font_Size = 12.0;
+    Font_Style = 0;
+    Font_Color = 0, 0, 0;
+    Font_Background_Color = 255, 255, 255;
+    Draw_Timing = Simulation_Step;
+    Draw_Interval = 1;
+    Graph_Name = "割合";
+    Title = "割合の時間変化 (%)";
+    Disable = No;
+    Background_Color = 255, 255, 255;
+    Remarks = Yes;
+    Legend_Pos = Top;
+    FastDraw = No;
+    Position_x = 1;
+    Position_y = 94;
+    Size_x = 600;
+    Size_y = 280;
+    Map_Cell_Size = -1;
+    Axis_Label = "step", "%";
+    Draw_By_JFree_Chart = Yes;
+    Scale = 0, 0.0, 3000, 100.0, 500, 10.0;
+    ScaleAuto = Yes, Yes;
+    Output_Group_Name = "";
+    Output {
+        Graph_Element_Name = "累積の採用率";
+        Line_Color = 50, 90, 160;
+        Line_Width = 3;
+        Marker_Id = 0;
+        Output_Expression = "Universe.shareDecide";
+        Expression_Value_Display = No;
+        Effective_Fraction_Figures = 0;
+        Graph_Element_Color = (50, 90, 160);
+    }
+    Output {
+        Graph_Element_Name = "逸脱側に立つ人の割合";
+        Line_Color = 200, 60, 60;
+        Line_Width = 3;
+        Marker_Id = 0;
+        Output_Expression = "Universe.shareDev";
+        Expression_Value_Display = No;
+        Effective_Fraction_Figures = 0;
+        Graph_Element_Color = (200, 60, 60);
+    }
+}
+
+
+//-------------------------------------------------------
+// Time Graph Output Definition Division
+//-------------------------------------------------------
+Time_Graph {
+    Font_Name = "Dialog";
+    Font_Char_Set = 81;
+    Font_Size = 12.0;
+    Font_Style = 0;
+    Font_Color = 0, 0, 0;
+    Font_Background_Color = 255, 255, 255;
+    Draw_Timing = Simulation_Step;
+    Draw_Interval = 1;
+    Graph_Name = "待ち行列";
+    Title = "列の長さ（人）";
+    Disable = No;
+    Background_Color = 255, 255, 255;
+    Remarks = Yes;
+    Legend_Pos = Top;
+    FastDraw = No;
+    Position_x = 10;
+    Position_y = 440;
+    Size_x = 600;
+    Size_y = 270;
+    Map_Cell_Size = 0;
+    Axis_Label = "step", "人";
+    Draw_By_JFree_Chart = Yes;
+    Scale = 0, 0.0, 3000, 70.0, 500, 10.0;
+    ScaleAuto = Yes, Yes;
+    Output_Group_Name = "";
+    Output {
+        Graph_Element_Name = "慣行側の列";
+        Line_Color = 50, 90, 160;
+        Line_Width = 3;
+        Marker_Id = 0;
+        Output_Expression = "Universe.nWaitConv";
+        Expression_Value_Display = No;
+        Effective_Fraction_Figures = 0;
+        Graph_Element_Color = (50, 90, 160);
+    }
+    Output {
+        Graph_Element_Name = "逸脱側の列";
+        Line_Color = 200, 60, 60;
+        Line_Width = 3;
+        Marker_Id = 0;
+        Output_Expression = "Universe.nWaitDev";
+        Expression_Value_Display = No;
+        Effective_Fraction_Figures = 0;
+        Graph_Element_Color = (200, 60, 60);
+    }
+}
+
+
+//-------------------------------------------------------
+// Control Panel Definition Division
+//-------------------------------------------------------
+Control_Panel {
+    Display_Area = 202, 368, 938, 100;
+    Display_Type = 0;
+    Panel_Item {
+        Item_Type = Edit_Box;
+        Item_Name = "初期の右立ち人数";
+        Display_Area = 0, 0, 0, 0;
+        Font_Name = "";
+        Font_Char_Set = 0;
+        Font_Size = 0.0;
+        Font_Style = 0;
+        Font_Color = 0, 0, 0;
+        Font_Background_Color = 0, 0, 0;
+        Var_Name = "Universe.initRight";
+        Text_Data = "0";
+    }
+    Panel_Item {
+        Item_Type = Edit_Box;
+        Item_Name = "初期の左立ち人数";
+        Display_Area = 0, 0, 0, 0;
+        Font_Name = "";
+        Font_Char_Set = 0;
+        Font_Size = 0.0;
+        Font_Style = 0;
+        Font_Color = 0, 0, 0;
+        Font_Background_Color = 0, 0, 0;
+        Var_Name = "Universe.initLeft";
+        Text_Data = "0";
+    }
+    Panel_Item {
+        Item_Type = Edit_Box;
+        Item_Name = "beta_T";
+        Display_Area = 0, 0, 0, 0;
+        Font_Name = "";
+        Font_Char_Set = 0;
+        Font_Size = 0.0;
+        Font_Style = 0;
+        Font_Color = 0, 0, 0;
+        Font_Background_Color = 0, 0, 0;
+        Var_Name = "Universe.beta_T";
+        Text_Data = "1.0";
+    }
+    Panel_Item {
+        Item_Type = Edit_Box;
+        Item_Name = "beta_S";
+        Display_Area = 0, 0, 0, 0;
+        Font_Name = "";
+        Font_Char_Set = 0;
+        Font_Size = 0.0;
+        Font_Style = 0;
+        Font_Color = 0, 0, 0;
+        Font_Background_Color = 0, 0, 0;
+        Var_Name = "Universe.beta_S";
+        Text_Data = "0.1";
+    }
+    Panel_Item {
+        Item_Type = Edit_Box;
+        Item_Name = "beta_H";
+        Display_Area = 0, 0, 0, 0;
+        Font_Name = "";
+        Font_Char_Set = 0;
+        Font_Size = 0.0;
+        Font_Style = 0;
+        Font_Color = 0, 0, 0;
+        Font_Background_Color = 0, 0, 0;
+        Var_Name = "Universe.beta_H";
+        Text_Data = "0.0";
+    }
+    Panel_Item {
+        Item_Type = Edit_Box;
+        Item_Name = "ノイズ";
+        Display_Area = 0, 0, 0, 0;
+        Font_Name = "";
+        Font_Char_Set = 0;
+        Font_Size = 0.0;
+        Font_Style = 0;
+        Font_Color = 0, 0, 0;
+        Font_Background_Color = 0, 0, 0;
+        Var_Name = "Universe.lam";
+        Text_Data = "0.4";
+    }
+    Panel_Item {
+        Item_Type = Edit_Box;
+        Item_Name = "乗客数";
+        Display_Area = 0, 0, 0, 0;
+        Font_Name = "";
+        Font_Char_Set = 0;
+        Font_Size = 0.0;
+        Font_Style = 0;
+        Font_Color = 0, 0, 0;
+        Font_Background_Color = 0, 0, 0;
+        Var_Name = "Universe.HitoNum2";
+        Text_Data = "70";
+    }
+}
+
+
+//-------------------------------------------------------
+// Space Initial Value Definition Divsion
+//-------------------------------------------------------
+Space_Initial {
+}
+
+
+//-------------------------------------------------------
+// Other Miscellaneous Data Definition Division
+//-------------------------------------------------------
+Others_Data {
+    Indent = 4;
+    Rule_Colored = Yes;
+    Rule_LineNo = Yes;
+    Window_Hide_Run = 1;
+    Debug_Position_x = 75;
+    Debug_Position_y = 75;
+    Debug_Size_x = 400;
+    Debug_Size_y = 200;
+    Console_Position_x = 512;
+    Console_Position_y = 516;
+    Console_Size_x = 600;
+    Console_Size_y = 120;
+    Componen_Tree_Position_x = 2;
+    Componen_Tree_Position_y = 2;
+    Componen_Tree_Size_x = 250;
+    Componen_Tree_Size_y = 400;
+    Console_Background_Color = 16777215;
+    Console_Foreground_Color = 255;
+    Console_DisplayLines_Max = 500;
+    plug_in_module_name = "";
+    Font_Name = "Dialog";
+    Font_Char_Set = 0;
+    Font_Size = 12.0;
+    Font_Style = 0;
+    Font_Color = 0, 0, 0;
+    Font_Background_Color = 0, 0, 0;
+    Window_Font_Name = "";
+    Window_Font_Char_Set = 0;
+    Window_Font_Size = 0.0;
+    Window_Font_Style = 0;
+    Window_Font_Color = 0, 0, 0;
+    Window_Font_Background_Color = 0, 0, 0;
+}
+
+
+//-------------------------------------------------------
+// Network Information Definition Division
+//-------------------------------------------------------
+Network_Info {
+    Global_Space_Area = 0, 0, 100, 100;
+    Local_Space_Info {
+    }
+}
+
+
+//-------------------------------------------------------
+// Window Location Definition Division
+//-------------------------------------------------------
+Window_Rectangle {
+    Window_Name = Main_Window, -8, -8, 1552, 840;
+    Window_Name = Output_Setting_Window, 551, 245, 480, 349;
+    Window_Name = Artisoc_Help_Window, 10, 10, 400, 300;
+}
+
+
+//-------------------------------------------------------
+// Help Favorite Division
+//-------------------------------------------------------
+Help_Favorite {
+}
+
+
+//-------------------------------------------------------
+// Model Description Division
+//-------------------------------------------------------
+Model_Description {
+    Universe {
+        Function Univ_Init {
+        }
+        Function Univ_Step_Begin {
+        }
+        Function Univ_Step_End {
+        }
+        Function Univ_Finish {
+        }
+        Function seed_riders {
+        }
+        Function set_escalator {
+        }
+        Function count_state {
+        }
+        Function spawn_passenger {
+        }
+    }
+    Space Universe.platform {
+    }
+    Agent Universe.platform.旅客 {
+        Function Agt_Init {
+        }
+        Function Agt_Step {
+        }
+        Function chooseLane {
+        }
+        Function tryBoard {
+        }
+    }
+    Space Universe.escalator {
+    }
+    Agent Universe.escalator.乗客 {
+        Function Agt_Init {
+        }
+        Function Agt_Step {
+        }
+    }
+}

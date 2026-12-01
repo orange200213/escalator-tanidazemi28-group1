@@ -8,6 +8,7 @@
 |---|---|
 | [utility_model.md](utility_model.md) | **効用モデルの完全な展開**。数式の導出を 1 行ずつ説明 |
 | [parameters.md](parameters.md) | **全パラメータ・全変数の一覧**。値と意味と更新場所 |
+| [EkiHome_min.model](EkiHome_min.model) | **artisoc 4.2.1 のモデルファイル本体** |
 
 ## モデルの概要
 
@@ -38,9 +39,9 @@ $$
 
 $$
 \Delta V_i
-= \beta_S (2p_i - 1)
-+ \beta_T (Q_C - Q_D)
-+ \beta_H H_i (2d - 1)
+= \beta_S (2p_i - 1) +
+\beta_T (Q_C - Q_D) +
+\beta_H H_i (2d - 1)
 $$
 
 **選択確率：**
