@@ -211,17 +211,17 @@ $$
 $$
 \begin{aligned}
 \Delta V_i
-&= V_{D,i} - V_{C,i} \\
-&= \Bigl[\beta_S p_i - \beta_T Q_D - \beta_H H_i (1-d)\Bigr] -
-\Bigl[\beta_S (1-p_i) - \beta_T Q_C - \beta_H H_i d\Bigr] \\
-&= \beta_S p_i - \beta_T Q_D - \beta_H H_i (1-d) -
-\beta_S (1-p_i) + \beta_T Q_C + \beta_H H_i d \\
-&= \beta_S\bigl[p_i - (1-p_i)\bigr] +
-\beta_T\bigl(Q_C - Q_D\bigr) +
-\beta_H H_i\bigl[d - (1-d)\bigr] \\
-&= \beta_S\,(2p_i - 1) +
-\beta_T\,(Q_C - Q_D) +
-\beta_H\, H_i\,(2d - 1)
+&= V_{D,i} - V_{C,i} \\[4pt]
+&= \Bigl[\beta_S p_i - \beta_T Q_D - \beta_H H_i (1-d)\Bigr]
+   - \Bigl[\beta_S (1-p_i) - \beta_T Q_C - \beta_H H_i d\Bigr] \\[4pt]
+&= \beta_S p_i - \beta_T Q_D - \beta_H H_i (1-d)
+   - \beta_S (1-p_i) + \beta_T Q_C + \beta_H H_i d \\[4pt]
+&= \beta_S\bigl[p_i - (1-p_i)\bigr]
+   + \beta_T\bigl(Q_C - Q_D\bigr)
+   + \beta_H H_i\bigl[d - (1-d)\bigr] \\[4pt]
+&= \beta_S\,(2p_i - 1)
+   + \beta_T\,(Q_C - Q_D)
+   + \beta_H\, H_i\,(2d - 1)
 \end{aligned}
 $$
 
@@ -241,9 +241,9 @@ $$
 $$
 \boxed{
 \Delta V_i
-= \underbrace{\beta_S (2p_i - 1)}_{\text{逸脱率の影響}} +
-\underbrace{\beta_T \bigl(Q_C - Q_D\bigr)}_{\text{待ち列の影響}} +
-\underbrace{\beta_H H_i (2d - 1)}_{\text{習慣コストの影響}}
+= \underbrace{\beta_S (2p_i - 1)}_{\text{逸脱率の影響}}
++ \underbrace{\beta_T \bigl(Q_C - Q_D\bigr)}_{\text{待ち列の影響}}
++ \underbrace{\beta_H H_i (2d - 1)}_{\text{習慣コストの影響}}
 }
 $$
 
