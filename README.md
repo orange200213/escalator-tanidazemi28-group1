@@ -1,14 +1,23 @@
 # エスカレーター立ち位置選択モデル — ドキュメント
 
+[![効用モデル](https://img.shields.io/badge/%F0%9F%93%90%20%E5%8A%B9%E7%94%A8%E3%83%A2%E3%83%87%E3%83%AB-utility__model.md-1F365C?style=for-the-badge&logoColor=white)](utility_model.md)
+[![パラメータ](https://img.shields.io/badge/%F0%9F%93%8B%20%E3%83%91%E3%83%A9%E3%83%A1%E3%83%BC%E3%82%BF-parameters.md-1E6B52?style=for-the-badge&logoColor=white)](parameters.md)
+[![モデル](https://img.shields.io/badge/%E2%9A%99%EF%B8%8F%20%E3%83%A2%E3%83%87%E3%83%AB-EkiHome__min.model-C0392B?style=for-the-badge&logoColor=white)](EkiHome_min.model)
+[![ホーム](https://img.shields.io/badge/%F0%9F%8F%A0%20%E3%83%9B%E3%83%BC%E3%83%A0-README.md-6B7280?style=for-the-badge&logoColor=white)](README.md)
+
+---
+
+
 エスカレーターの「片側空け」が、なぜ維持されるのかを調べるためのマルチエージェントシミュレーション（artisoc 4.2.1）のドキュメントです。
 
-## 中身
-
-| ファイル | 内容 |
-|---|---|
-| [utility_model.md](utility_model.md) | **効用モデルの完全な展開**。数式の導出を 1 行ずつ説明 |
-| [parameters.md](parameters.md) | **全パラメータ・全変数の一覧**。値と意味と更新場所 |
-| [EkiHome_min.model](EkiHome_min.model) | **artisoc 4.2.1 のモデルファイル本体** |
+> [!IMPORTANT]
+> **📖 目次**
+>
+> | | ファイル | 内容 |
+> |:---:|---|---|
+> | 📐 | **[効用モデルの詳細](utility_model.md)** | 数式の導出を 1 行ずつ。$U=V+\epsilon$ からロジットまで |
+> | 📋 | **[パラメータと変数](parameters.md)** | パネル 7 項目・全変数・CSV の 17 列 |
+> | ⚙️ | **[モデルファイル](EkiHome_min.model)** | artisoc 4.2.1 本体 |
 
 ## モデルの概要
 

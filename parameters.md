@@ -1,5 +1,12 @@
 # パラメータと変数の一覧
 
+[![効用モデル](https://img.shields.io/badge/%F0%9F%93%90%20%E5%8A%B9%E7%94%A8%E3%83%A2%E3%83%87%E3%83%AB-utility__model.md-1F365C?style=for-the-badge&logoColor=white)](utility_model.md)
+[![パラメータ](https://img.shields.io/badge/%F0%9F%93%8B%20%E3%83%91%E3%83%A9%E3%83%A1%E3%83%BC%E3%82%BF-parameters.md-1E6B52?style=for-the-badge&logoColor=white)](parameters.md)
+[![モデル](https://img.shields.io/badge/%E2%9A%99%EF%B8%8F%20%E3%83%A2%E3%83%87%E3%83%AB-EkiHome__min.model-C0392B?style=for-the-badge&logoColor=white)](EkiHome_min.model)
+[![ホーム](https://img.shields.io/badge/%F0%9F%8F%A0%20%E3%83%9B%E3%83%BC%E3%83%A0-README.md-6B7280?style=for-the-badge&logoColor=white)](README.md)
+
+---
+
 `EkiHome_min.model`（artisoc 4.2.1）の全パラメータ・全変数を、簡単な日本語でまとめました。
 
 ---
@@ -190,3 +197,7 @@ $\beta_H$ の **0.5 倍〜1.5 倍**に一様に散らばります（平均は $\
 | **D（初期状態）** | `beta_S=1, beta_H=1` | `initRight / initLeft` を変える |
 
 **`min_result.csv` を削除してから**実行してください（追記式のため）。
+
+---
+
+[⬆ ページ先頭へ](#パラメータと変数の一覧)　|　[🏠 ホーム](README.md)
