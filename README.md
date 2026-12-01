@@ -4,6 +4,7 @@
 [![パラメータ](https://img.shields.io/badge/%F0%9F%93%8B%20%E3%83%91%E3%83%A9%E3%83%A1%E3%83%BC%E3%82%BF-parameters.md-1E6B52?style=for-the-badge&logoColor=white)](parameters.md)
 [![モデル](https://img.shields.io/badge/%E2%9A%99%EF%B8%8F%20%E3%83%A2%E3%83%87%E3%83%AB-EkiHome__min.model-C0392B?style=for-the-badge&logoColor=white)](EkiHome_min.model)
 [![ホーム](https://img.shields.io/badge/%F0%9F%8F%A0%20%E3%83%9B%E3%83%BC%E3%83%A0-README.md-6B7280?style=for-the-badge&logoColor=white)](README.md)
+[![参考文献](https://img.shields.io/badge/%F0%9F%93%9A%20%E5%8F%82%E8%80%83%E6%96%87%E7%8C%AE-references.md-7C3AED?style=for-the-badge&logoColor=white)](references.md)
 
 ---
 
@@ -18,6 +19,7 @@
 > | 📐 | **[効用モデルの詳細](utility_model.md)** | 数式の導出を 1 行ずつ。U = V + ε からロジットまで |
 > | 📋 | **[パラメータと変数](parameters.md)** | パネル 7 項目・全変数・CSV の 17 列 |
 > | ⚙️ | **[モデルファイル](EkiHome_min.model)** | artisoc 4.2.1 本体 |
+> | 📚 | **[参考文献](references.md)** | 引用文献 10 件と、モデルとの対応表 |
 
 ## モデルの概要
 
